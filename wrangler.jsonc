@@ -1,0 +1,23 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "maximos-impressoras",
+  "main": "@astrojs/cloudflare/entrypoints/server",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "binding": "ASSETS"
+  },
+  // Banco de dados Cloudflare D1.
+  // No primeiro deploy a Cloudflare cria o banco "maximos-db" automaticamente.
+  // As tabelas são criadas pelo próprio sistema no primeiro acesso.
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "maximos-db",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "observability": {
+    "enabled": true
+  }
+}

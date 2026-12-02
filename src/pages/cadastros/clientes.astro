@@ -1,0 +1,167 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import { listar, salvarCliente, excluirCliente, buscarCliente, ErroValidacao } from '../../lib/db';
+import { chaveCurta } from '../../lib/format';
+
+let erro = '';
+let valores: Record<string, string> = {};
+const editarId = Astro.url.searchParams.get('editar') ?? '';
+
+if (Astro.request.method === 'POST') {
+  const f = await Astro.request.formData();
+  const acao = String(f.get('acao'));
+  try {
+    if (acao === 'excluir') {
+      await excluirCliente(String(f.get('id')));
+      return Astro.redirect(`/cadastros/clientes?ok=${encodeURIComponent('Cliente excluído.')}`);
+    }
+    const id = String(f.get('id') || '') || undefined;
+    const c = await salvarCliente(f, id);
+    return Astro.redirect(`/cadastros/clientes?ok=${encodeURIComponent(id ? `Cliente ${c.nome} atualizado.` : `Cliente ${c.nome} cadastrado.`)}`);
+  } catch (e) {
+    if (!(e instanceof ErroValidacao)) throw e;
+    erro = e.message;
+    valores = Object.fromEntries([...f.entries()].map(([k, v]) => [k, String(v)]));
+  }
+}
+
+const emEdicao = editarId ? await buscarCliente(editarId) : undefined;
+const v = { ...(emEdicao ?? {}), ...valores } as Record<string, any>;
+const monitorandoSel = valores.nome !== undefined ? valores.monitorando : emEdicao?.monitorando ? 'sim' : 'nao';
+const db = await listar();
+const q = (Astro.url.searchParams.get('q') ?? '').trim().toLowerCase();
+const ok = Astro.url.searchParams.get('ok');
+const filtroMon = Astro.url.searchParams.get('monitorando') ?? '';
+const totalMon = db.clientes.filter((c) => c.monitorando).length;
+const clientes = db.clientes
+  .filter((c) => (filtroMon === 'sim' ? c.monitorando : filtroMon === 'nao' ? !c.monitorando : true))
+  .filter((c) => !q || [c.nome, c.documento, c.telefone, c.email, c.chave].some((x) => x.toLowerCase().includes(q)))
+  .sort((a, b) => a.nome.localeCompare(b.nome));
+const impPorCliente = (id: string) => db.impressoras.filter((i) => i.clienteId === id);
+const abertosPorCliente = (id: string) => db.atendimentos.filter((a) => a.clienteId === id && a.status === 'aberto').length;
+---
+<Layout
+  titulo="Clientes"
+  descricao="Cadastro de clientes da Maximos Impressoras: nome, CPF/CNPJ, telefone, e-mail e impressoras vinculadas."
+  migalhas={[{ nome: 'Cadastros', url: '/cadastros' }, { nome: 'Clientes', url: '/cadastros/clientes' }]}
+>
+  <div class="cabecalho">
+    <div><h1>Clientes</h1><p>Cadastre os clientes e veja as impressoras vinculadas a cada um.</p></div>
+    <form class="busca" method="get" role="search">
+      <input type="search" name="q" value={q} placeholder="Nome, CPF/CNPJ, telefone, chave…" aria-label="Buscar clientes" />
+      <button class="btn">Buscar</button>
+    </form>
+  </div>
+
+  {ok && <p class="alerta ok" role="status">{ok}</p>}
+  {erro && <p class="alerta erro" role="alert">{erro}</p>}
+
+  <div class="layout-2">
+    <form method="post" class="cartao fixo" id="form">
+      <div class="cartao-cab"><h2>{emEdicao ? 'Editar cliente' : 'Novo cliente'}</h2>{emEdicao && <a href="/cadastros/clientes" class="btn btn-sm">Cancelar</a>}</div>
+      <div class="cartao-corpo grade-form">
+        <input type="hidden" name="id" value={emEdicao?.id ?? ''} />
+        <div class="campo inteiro">
+          <label for="nome">Nome / Razão social <span class="req">*</span></label>
+          <input id="nome" name="nome" required maxlength="160" value={v.nome ?? ''} />
+        </div>
+        <div class="campo">
+          <label for="documento">CPF / CNPJ</label>
+          <input id="documento" name="documento" maxlength="20" inputmode="numeric" value={v.documento ?? ''} placeholder="00.000.000/0000-00" />
+        </div>
+        <div class="campo">
+          <label for="telefone">Telefone <span class="req">*</span></label>
+          <input id="telefone" name="telefone" type="tel" required maxlength="30" value={v.telefone ?? ''} placeholder="(00) 00000-0000" />
+        </div>
+        <div class="campo inteiro">
+          <label for="chave">Chave do cliente</label>
+          <textarea id="chave" name="chave" rows="2" class="mono min-h-0 resize-none uppercase placeholder:normal-case" maxlength="120" spellcheck="false" autocomplete="off"
+            placeholder="48-3D-31-3E-1D-44-94-A2-D1-52-91-12-AC-5A-E1-8B-12-0D-BE-0B">{v.chave ?? ''}</textarea>
+          <small id="chave-info">20 pares hexadecimais. Pode colar com ou sem hífens que o sistema formata.</small>
+        </div>
+        <div class="campo">
+          <label for="monitorando">Monitorando</label>
+          <select id="monitorando" name="monitorando">
+            <option value="sim" selected={monitorandoSel === 'sim'}>Sim</option>
+            <option value="nao" selected={monitorandoSel !== 'sim'}>Não</option>
+          </select>
+        </div>
+        <div class="campo">
+          <label for="email">E-mail</label>
+          <input id="email" name="email" type="email" maxlength="160" value={v.email ?? ''} />
+        </div>
+        <div class="campo inteiro">
+          <label for="endereco">Endereço</label>
+          <input id="endereco" name="endereco" maxlength="300" value={v.endereco ?? ''} placeholder="Rua, número, bairro, cidade" />
+        </div>
+        <div class="campo inteiro">
+          <label for="observacoes">Observações</label>
+          <textarea id="observacoes" name="observacoes" rows="3" maxlength="1000">{v.observacoes ?? ''}</textarea>
+        </div>
+        <div class="form-acoes"><button class="btn btn-primario" name="acao" value="salvar">{emEdicao ? 'Salvar alterações' : 'Cadastrar cliente'}</button></div>
+      </div>
+    </form>
+
+    <section class="cartao">
+      <div class="cartao-cab">
+        <h2>{clientes.length} cliente{clientes.length === 1 ? '' : 's'}</h2>
+        <nav class="abas" aria-label="Filtrar por monitoramento">
+          <a href={`/cadastros/clientes${q ? `?q=${encodeURIComponent(q)}` : ''}`} class:list={{ ativo: !filtroMon }}>Todos<em>{db.clientes.length}</em></a>
+          <a href={`/cadastros/clientes?monitorando=sim${q ? `&q=${encodeURIComponent(q)}` : ''}`} class:list={{ ativo: filtroMon === 'sim' }}>Monitorando<em>{totalMon}</em></a>
+          <a href={`/cadastros/clientes?monitorando=nao${q ? `&q=${encodeURIComponent(q)}` : ''}`} class:list={{ ativo: filtroMon === 'nao' }}>Não monitorados<em>{db.clientes.length - totalMon}</em></a>
+        </nav>
+      </div>
+      {clientes.length === 0 ? (
+        <div class="vazio"><strong>{q ? 'Nenhum cliente encontrado' : 'Nenhum cliente cadastrado'}</strong>Use o formulário ao lado.</div>
+      ) : (
+        <div class="tabela-wrap">
+          <table>
+            <thead><tr><th>Cliente</th><th>Monitorando</th><th>Contato</th><th>Impressoras (S/N)</th><th><span class="pular">Ações</span></th></tr></thead>
+            <tbody>
+              {clientes.map((c) => {
+                const imps = impPorCliente(c.id);
+                const ab = abertosPorCliente(c.id);
+                return (
+                  <tr>
+                    <td><strong>{c.nome}</strong><span class="sub">{c.documento || 'Sem documento'}{ab > 0 && <> · <span class="status aberto">{ab} aberto{ab > 1 ? 's' : ''}</span></>}</span></td>
+                    <td>
+                      <span class:list={['status', c.monitorando ? 'fechado' : 'neutro']}>{c.monitorando ? 'Sim' : 'Não'}</span>
+                      {c.chave && <span class="chave mt-1.5"><code title={c.chave}>{chaveCurta(c.chave)}</code><button type="button" data-copiar={c.chave}>Copiar</button></span>}
+                    </td>
+                    <td>{c.telefone}<span class="sub">{c.email}</span></td>
+                    <td>
+                      {imps.length === 0 ? <span class="muted">Nenhuma</span> : imps.map((i) => <span class="sub mono" title={`${i.marca} ${i.modelo}`}>{i.numeroSerie}</span>)}
+                      <a class="sub" href={`/cadastros/impressoras?cliente=${c.id}#vincular`}>+ Vincular</a>
+                    </td>
+                    <td>
+                      <div class="acoes">
+                        <a class="btn btn-sm" href={`/atendimentos/novo?cliente=${c.id}`}>Chamado</a>
+                        <a class="btn btn-sm" href={`/cadastros/clientes?editar=${c.id}#form`}>Editar</a>
+                        <form method="post" data-confirmar={`Excluir o cliente ${c.nome}?`}>
+                          <input type="hidden" name="id" value={c.id} />
+                          <button class="btn btn-sm btn-perigo" name="acao" value="excluir">Excluir</button>
+                        </form>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  </div>
+  <script>
+    // Formata a chave enquanto digita/cola: 483D31... -> 48-3D-31-...
+    const campo = document.getElementById('chave') as HTMLTextAreaElement | null;
+    const info = document.getElementById('chave-info');
+    campo?.addEventListener('input', () => {
+      const hex = campo.value.replace(/[^0-9a-fA-F]/g, '').toUpperCase().slice(0, 40);
+      campo.value = (hex.match(/.{1,2}/g) ?? []).join('-');
+      if (info) info.textContent = hex.length === 40 || hex.length === 0
+        ? '20 pares hexadecimais. Pode colar com ou sem hífens que o sistema formata.'
+        : `${Math.floor(hex.length / 2)} de 20 pares`;
+    });
+  </script>
+</Layout>
