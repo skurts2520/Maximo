@@ -2,7 +2,9 @@
 // O banco é acessado pelo binding "DB" declarado em wrangler.jsonc.
 import { env } from 'cloudflare:workers';
 import schemaSql from '../../migrations/0001_inicial.sql?raw';
+import migracaoFotos from '../../migrations/0002_fotos.sql?raw';
 import { hashSenha, conferirSenha } from './senha';
+import { formatarTelefone } from './format';
 
 // ---------- Tipos ----------
 export interface Cliente {
@@ -86,7 +88,7 @@ const comandosSql = (sql: string) =>
 
 // Cria as tabelas no primeiro acesso (CREATE ... IF NOT EXISTS não apaga nada)
 async function preparar(d: D1Database) {
-  await d.batch(comandosSql(schemaSql).map((c) => d.prepare(c)));
+  await d.batch([...comandosSql(schemaSql), ...comandosSql(migracaoFotos)].map((c) => d.prepare(c)));
 }
 
 async function db(): Promise<D1Database> {
@@ -94,6 +96,7 @@ async function db(): Promise<D1Database> {
   if (!pronto) {
     pronto = preparar(d).catch((e) => {
       pronto = null;
+      console.error('[banco] falha ao preparar:', String((e as Error)?.message ?? e));
       throw e;
     });
   }
@@ -132,6 +135,11 @@ const txt = (v: FormDataEntryValue | null, max = 500) => String(v ?? '').trim().
 const obrig = (v: string, campo: string) => {
   if (!v) throw new ErroValidacao(`O campo "${campo}" é obrigatório.`);
   return v;
+};
+const telefoneOk = (v: string, campo = 'Telefone') => {
+  const t = formatarTelefone(obrig(v, campo));
+  if (!t) throw new ErroValidacao(`O campo "${campo}" precisa ter DDD + número, ex.: (47) 99999-8888.`);
+  return t;
 };
 const norm = (s: string) => s.replace(/\s+/g, '').toUpperCase();
 const emailOk = (e: string) => !e || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
@@ -173,7 +181,7 @@ export async function salvarCliente(f: FormData, id?: string) {
   const dados = {
     nome: obrig(txt(f.get('nome'), 160), 'Nome / Razão social'),
     documento: txt(f.get('documento'), 20),
-    telefone: obrig(txt(f.get('telefone'), 30), 'Telefone'),
+    telefone: telefoneOk(txt(f.get('telefone'), 30)),
     email: txt(f.get('email'), 160),
     endereco: txt(f.get('endereco'), 300),
     observacoes: txt(f.get('observacoes'), 1000),
@@ -222,7 +230,7 @@ const usuarioOk = (u: string) => /^[a-z0-9._-]{3,40}$/.test(u);
 export async function salvarTecnico(f: FormData, id?: string) {
   const dados = {
     nome: obrig(txt(f.get('nome'), 160), 'Nome'),
-    telefone: obrig(txt(f.get('telefone'), 30), 'Telefone'),
+    telefone: telefoneOk(txt(f.get('telefone'), 30)),
     email: txt(f.get('email'), 160),
     especialidade: txt(f.get('especialidade'), 120),
     ativo: f.get('ativo') === 'on',
