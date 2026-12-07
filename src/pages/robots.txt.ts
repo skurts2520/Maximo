@@ -1,8 +1,10 @@
 import type { APIRoute } from 'astro';
 import { EMPRESA } from '../config';
 
-// Sistema interno (tudo atrás de login): por padrão não aparece no Google.
-export const GET: APIRoute = () => {
+export const GET: APIRoute = ({ site, url }) => {
+  const base = site ?? new URL(url.origin);
+  // Tudo fica atrás do login: só a tela de entrada pode aparecer no Google
   const regras = EMPRESA.indexar ? 'Allow: /login\nDisallow: /' : 'Disallow: /';
-  return new Response(`User-agent: *\n${regras}\n`, { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+  const body = `User-agent: *\n${regras}\n\nSitemap: ${new URL('/sitemap.xml', base)}\n`;
+  return new Response(body, { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
 };

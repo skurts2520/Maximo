@@ -3,6 +3,7 @@
 import { env } from 'cloudflare:workers';
 import schemaSql from '../../migrations/0001_inicial.sql?raw';
 import migracaoFotos from '../../migrations/0002_fotos.sql?raw';
+import migracaoConfig from '../../migrations/0003_config.sql?raw';
 import { hashSenha, conferirSenha } from './senha';
 import { formatarTelefone } from './format';
 
@@ -88,9 +89,18 @@ const comandosSql = (sql: string) =>
     .map((s) => s.replace(/^\s*--.*$/gm, '').trim())
     .filter(Boolean);
 
-// Cria as tabelas no primeiro acesso (CREATE ... IF NOT EXISTS não apaga nada)
+// Cria as tabelas e aplica alterações novas no banco existente, sem perder dados
 async function preparar(d: D1Database) {
-  await d.batch([...comandosSql(schemaSql), ...comandosSql(migracaoFotos)].map((c) => d.prepare(c)));
+  await d.batch(comandosSql(schemaSql).map((c) => d.prepare(c)));
+  // Atualizações (0002 e 0003): rodam a cada início só por segurança — e uma falha aqui NUNCA pode derrubar o sistema.
+  for (const c of [...comandosSql(migracaoFotos), ...comandosSql(migracaoConfig)]) {
+    try {
+      await d.prepare(c).run();
+    } catch (e) {
+      const msg = String((e as Error)?.message ?? e);
+      if (!/duplicate column|already exists/i.test(msg)) console.warn('[banco] atualização ignorada:', msg, '| comando:', c.slice(0, 80));
+    }
+  }
 }
 
 async function db(): Promise<D1Database> {

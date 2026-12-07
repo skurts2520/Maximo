@@ -33,6 +33,7 @@ const cadastros = ehTecnico ? [] : [
   { href: '/cadastros/clientes', rotulo: 'Clientes', icone: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75' },
   { href: '/cadastros/tecnicos', rotulo: 'Técnicos', icone: 'M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z' },
   { href: '/cadastros/impressoras', rotulo: 'Impressoras', icone: 'M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v8H6z' },
+  { href: '/configuracoes/google-drive', rotulo: 'Google Drive', icone: 'M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9z' },
 ];
 ---
 <!doctype html>
@@ -44,6 +45,7 @@ const cadastros = ehTecnico ? [] : [
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/site.webmanifest" />
+    <link rel="sitemap" type="application/xml" href="/sitemap.xml" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -89,9 +91,7 @@ const cadastros = ehTecnico ? [] : [
           </div>
         )}
         <footer class="grid gap-1 px-3 text-xs [&_a]:text-[#7f97ad] [&_a]:no-underline">
-          <a href={`tel:${EMPRESA.telefone.replace(/[^+\d]/g, '')}`}>{EMPRESA.telefoneExibicao}</a>
-          <span class="text-[#7f97ad]">{EMPRESA.endereco.rua} - {EMPRESA.endereco.cidade}/{EMPRESA.endereco.estado}</span>
-          <a href={`mailto:${EMPRESA.email}`}>{EMPRESA.email}</a>
+          <span class="text-[#7f97ad]">{EMPRESA.endereco.cidade}/{EMPRESA.endereco.estado}</span>
         </footer>
       </aside>
 
@@ -116,7 +116,7 @@ const cadastros = ehTecnico ? [] : [
           <slot />
         </main>
         <footer class="border-t border-linha px-4 py-4.5 text-xs text-tinta-3 lg:px-9">
-          © {new Date().getFullYear()} {EMPRESA.nomeCompleto} · {EMPRESA.endereco.rua} - {EMPRESA.endereco.cidade}/{EMPRESA.endereco.estado} · {EMPRESA.telefoneExibicao}
+          © {new Date().getFullYear()} {EMPRESA.nomeCompleto} · {EMPRESA.endereco.cidade}/{EMPRESA.endereco.estado}
         </footer>
       </div>
     </div>

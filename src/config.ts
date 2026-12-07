@@ -1,5 +1,5 @@
 // Dados da empresa — usados no sistema, SEO, Open Graph e Schema.org (JSON-LD).
-// ⚠️ Preencha telefone, e-mail e endereço reais da Maximos Impressoras.
+// No site aparece só a cidade (Itajaí/SC) — sem telefone e sem e-mail da empresa.
 export const EMPRESA = {
   nome: 'Maximos Impressoras',
   nomeCompleto: 'Maximos Impressoras',
@@ -11,19 +11,19 @@ export const EMPRESA = {
   whatsapp: '+5500000000000',
   email: 'contato@maximosimpressoras.com.br',
   endereco: {
-    rua: 'Rua Exemplo, 000',
+    rua: '',
     bairro: '',
-    cidade: 'Cidade',
+    cidade: 'Itajaí',
     estado: 'SC',
     cep: '', // preencha o CEP
     pais: 'BR',
   },
-  geo: { latitude: -26.9078, longitude: -48.6619 }, // ajuste com a localização exata
+  geo: { latitude: -26.9078, longitude: -48.6619 }, // aproximado (Itajaí)
   horario: [
     { dias: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'], abre: '08:00', fecha: '18:00' },
     { dias: ['Saturday'], abre: '08:00', fecha: '12:00' },
   ],
-  areaAtendida: ['Cidade'],
+  areaAtendida: ['Itajaí'],
   servicos: [
     'Manutenção de impressoras',
     'Outsourcing de impressão',
